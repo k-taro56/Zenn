@@ -7,6 +7,8 @@ published: true
 publication_name: "romanark"
 ---
 
+この記事は [Arkor Advent Calendar 2026](https://qiita.com/advent-calendar/2026/arkor) の 12 月 4 日の記事です。
+
 Next.js の **PPR（Partial Prerendering）** は、ビルド時に生成したシェルを CDN から即座に返し、動的な部分をあとからストリーミングする仕組みです。Cache Components を有効（現在はデフォルトで有効）にした App Router では、これが標準の動作になります。
 
 一方、XSS 対策の基本として推奨されているのが **[Strict CSP](https://web.dev/articles/strict-csp)**（nonce ＋ `'strict-dynamic'`）です。CSP の実装は、Vercel の[本番公開前チェックリスト](https://vercel.com/docs/production-checklist)でも Security の最初の項目に挙げられており、本番運用するサイトなら導入しておきたい対策です。ところが、Next.js の公式ドキュメントにはこう書かれています。
@@ -56,6 +58,8 @@ App Router のページには、RSC ペイロードを渡す `self.__next_f.push
 
 ## Arkor の仕組み
 
+Arkor では、App Router、Cache Components、PPR がそのまま動きます。プリレンダーされたシェルはエッジから送られ、動的な部分はアプリからストリーミングされます（[Next.js の対応状況](https://www.arkor.dev/ja/docs/getting-started/nextjs-support)）。
+
 Arkor は発想を逆にしました。nonce を決めるのは Next.js ではなく、エッジです。シェルを返すのはエッジなので、シェルに nonce を付けられるのもエッジだけだからです。
 
 ```mermaid
@@ -104,7 +108,7 @@ Report Only モードでは、既存の強制ポリシーはそのままに、no
 
 ## 設定方法
 
-PPR のページでは、nonce を含まない CSP をふつうに書くだけです。`proxy.ts` で nonce を生成する必要はありません。
+PPR のページでは、nonce を含まない CSP をふつうに書くだけです。どのルートが PPR として配信されるかは、[ビルドの中身を見る](https://www.arkor.dev/ja/docs/caching/build-inspector)で確認できます。`proxy.ts` で nonce を生成する必要はありません。
 
 ```ts:next.config.ts
 async headers() {
@@ -128,8 +132,7 @@ nonce が追加されるのは、`script-src` などスクリプトを制御す�
 ```ts:upwind.config.ts
 deploy: { cspNonce: { mode: 'report-only', strictDynamic: true } }
 ```
-
-動作確認は、次の 2 つのコマンドで十分です。Arkor のエッジはブラウザーのページ遷移（`Sec-Fetch-Dest: document` と `Sec-Fetch-Mode: navigate`）にだけシェルを返すので、`curl` ではこの 2 つのヘッダーを付けてください。
+動作確認は、次の 2 つのコマンドで十分です。Arkor のエッジはブラウザーのページ遷移（`Sec-Fetch-Dest: document` と `Sec-Fetch-Mode: navigate`）にだけシェルを返すので、`curl` ではこの 2 つのヘッダーを付けてください。シェルが返ったかどうかは、`x-arkor-edge` ヘッダーが `shell` で始まるかで分かります（[レスポンスヘッダー](https://www.arkor.dev/ja/docs/caching/response-headers)）。`passthrough` になる場合は、[公開 API](https://www.arkor.dev/ja/docs/api/overview#diagnose-ppr-passthrough) でその条件を調べられます。
 
 ```bash
 curl -sD - -o /dev/null -H 'Sec-Fetch-Dest: document' -H 'Sec-Fetch-Mode: navigate' \
@@ -150,7 +153,7 @@ curl -s -H 'Sec-Fetch-Dest: document' -H 'Sec-Fetch-Mode: navigate' \
 
 PPR の速さも、Strict CSP の安全性も、もう諦める必要はありません。それを実現しているのは、世界で Arkor だけです。
 
-Arkor なら、GitHub のリポジトリから無料でデプロイできます。PPR と Strict CSP の両立を、ぜひ自分のアプリで試してみてください。
+Arkor なら、GitHub のリポジトリから無料でデプロイできます（[クイックスタート](https://www.arkor.dev/ja/docs/getting-started/quickstart)）。Vercel からの移行手順は [Vercel から移行する](https://www.arkor.dev/ja/docs/getting-started/migrate-from-vercel)にまとめています。そのほかの機能は [Arkor ドキュメント](https://www.arkor.dev/ja/docs) をご覧ください。PPR と Strict CSP の両立を、ぜひ自分のアプリで試してみてください。
 
 Arkor の OSS 版の upwind にスターをつけてくれると、励みになります。
 
